@@ -4,15 +4,13 @@
 #include <string>
 #include <vector>
 
-#define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
-#define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 
 struct Image {
     int width = 0;
     int height = 0;
-    int channels = 0;    
+    int channels = 0;
     std::vector<uint8_t> pixels;  // row by row, top row first, channels values per pixel
 };
 

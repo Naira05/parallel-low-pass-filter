@@ -34,7 +34,7 @@ Don't rely on memory for APIs, flags, or library behavior. Search the web or rea
 
 - Simple, plain code. No clever tricks, no unneeded abstractions.
 - Clear names over comments. Short functions that do one thing.
-- Comments are short, plain English, and explain why, not what.
+- Comments are lowercase, short, and explain why, not what.
 - Match the style already in the repo. Don't reformat files you didn't change.
 - Don't copy code from other teams or online without saying so.
 
@@ -61,8 +61,8 @@ Rules: only add verified facts, never guesses. One line each. If a line is outda
 - data/input/lena.png is a 512x512 RGBA PNG (alpha all 255, R==G==B); readImage drops alpha, so it loads as 3 channels.
 - Image.channels comes from the file minus alpha (1 or 3); filter loops must use image.channels, never a fixed 3.
 - Borders use zero padding (team decision): skip outside neighbours, still divide by k*k. Parallel versions must match.
-- common/ holds only image I/O (image.h, header-only); it defines stb's code, so include it from one .cpp per program.
-- Each version (sequential/openmp/mpi) keeps its own filter loop in its own folder; never move the filter into common/.
+- common/ holds only image I/O (image.h, header-only). image.h only declares stb; exactly one .cpp (src/main.cpp) defines STB_IMAGE_IMPLEMENTATION / STB_IMAGE_WRITE_IMPLEMENTATION before including it.
+- Each version (sequential/openmp/mpi) keeps its own filter loop in its own src/*.cpp; never move the filter into common/. src/main.cpp runs and tests all of them.
 - Filtering split into row ranges gives identical output to one pass (tested 2..512 parts), so splitting by rows is safe.
 - Even kernel sizes are rejected in main (team decision): the loops read (k+1)^2 pixels but divide by k^2. All versions must reject them.
 - No error handling (team decision): a missing input file silently gives a 0 x 0 image and ~0 ms, so check the "image:" line.

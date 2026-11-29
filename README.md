@@ -7,35 +7,36 @@ implemented sequentially, with OpenMP, and with MPI, then compared by run time.
 
 | Folder         | Contents                                                        |
 | -------------- | --------------------------------------------------------------- |
-| `common/`      | Shared code: image read/write, kernel, border handling          |
-| `sequential/`  | Sequential version (baseline)                                   |
-| `openmp/`      | OpenMP version                                                  |
-| `mpi/`         | MPI version                                                     |
+| `src/`         | All filter implementations, plus one `main.cpp` that tests them |
+| `common/`      | Shared code: image read/write                                   |
 | `data/input/`  | Input images                                                    |
 | `data/output/` | Filtered images                                                 |
 | `analysis/`    | Timing scripts; `results/` for raw timings, `plots/` for charts |
 | `report/`      | Final report                                                    |
 | `docs/`        | Project brief                                                   |
 
-## Sequential
+## Build and run
 
 Reads PNG, JPG or BMP and always writes PNG. Images are read and written with
 [stb_image](https://github.com/nothings/stb) (public domain, two header files in `common/`,
 nothing to install). The kernel size is optional, odd, and defaults to 3.
 
+`src/main.cpp` blurs `data/input/lena.png` and writes `data/output/lena_seq.png`.
+
 Build (same on Linux and Windows, from the repo root):
 
 ```
-g++ -std=c++17 -O2 -Wall -Wextra -Icommon sequential/lowPass.cpp -o sequential/lowPass
+mkdir build
+g++ -std=c++17 -O2 -Wall -Wextra -Icommon src/sequential.cpp src/main.cpp -o build/lowPass
 ```
 
 Run:
 
 ```
 # Linux
-./sequential/lowPass data/input/lena.png data/output/lena_seq.png 3
+./build/lowPass
 # Windows (PowerShell)
-.\sequential\lowPass.exe data\input\lena.png data\output\lena_seq.png 3
+.\build\lowPass.exe
 ```
 
 Deadline: LMS submission 19/12/2026 11:59 pm.
