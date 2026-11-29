@@ -26,13 +26,13 @@ void MpiLowPassFilter(const Image& input, Image& output, int kernelSize) {
     int width = meta[0], height = meta[1], channels = meta[2];
     kernelSize = meta[3];
     int radius = kernelSize / 2;
-    int rowBytes = width * channels;
+    int rowBytes = width * channels; // the number of bytes in a single row
 
-    int start, end;
+    int start, end; // the rows I own (I produce output for them)
     rowRange(rank, size, height, start, end);
     int count = end - start;
 
-    // halo: rows this rank must read beyond the ones it owns
+    // the rows I read (the ones I own + halo)
     int sendStart = (count > 0) ? max(0, start - radius) : 0;
     int sendEnd = (count > 0) ? min(height, end + radius) : 0;
     int subRows = sendEnd - sendStart;
@@ -50,15 +50,12 @@ void MpiLowPassFilter(const Image& input, Image& output, int kernelSize) {
             if (e == s) continue; // idle rank, owns nothing
             int ss = max(0, s - radius);
             int se = min(height, e + radius);
-            MPI_Send(input.pixels.data() + ss * rowBytes, (se - ss) * rowBytes,
-                     MPI_UNSIGNED_CHAR, r, 0, MPI_COMM_WORLD);
+            MPI_Send(input.pixels.data() + ss * rowBytes, (se - ss) * rowBytes, MPI_UNSIGNED_CHAR, r, 0, MPI_COMM_WORLD);
         }
         // rank 0 keeps its own band
-        copy(input.pixels.begin() + sendStart * rowBytes,
-             input.pixels.begin() + sendEnd * rowBytes, sub.pixels.begin());
+        copy(input.pixels.begin() + sendStart * rowBytes, input.pixels.begin() + sendEnd * rowBytes, sub.pixels.begin());
     } else if (count > 0) {
-        MPI_Recv(sub.pixels.data(), subRows * rowBytes, MPI_UNSIGNED_CHAR,
-                 0, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+        MPI_Recv(sub.pixels.data(), subRows * rowBytes, MPI_UNSIGNED_CHAR, 0, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
     }
 
     // filter owned rows only; neighbours come from the band, 0 padding outside the image
@@ -105,41 +102,37 @@ void MpiLowPassFilter(const Image& input, Image& output, int kernelSize) {
                 0, MPI_COMM_WORLD);
 }
 
-int main(int argc, char** argv) {
+int main(int argc, char* argv[]) {
     MPI_Init(&argc, &argv);
 
     int rank, size;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &size);
 
-    int kernelSize = 3;
-    string outputPath = "data/output/lena_mpi.png";
-    Image input;
-    if (rank == 0) {
-        string inputPath = (argc > 1) ? argv[1] : "data/input/lena.png";
-        outputPath = (argc > 2) ? argv[2] : outputPath;
-        kernelSize = (argc > 3) ? stoi(argv[3]) : 3;
+    string inputPath = argv[1];
+    string outputPath = argv[2];
+    int kernelSize = (argc > 3) ? stoi(argv[3]) : 3;
 
-        // an even kernel has no centre pixel
-        if (kernelSize % 2 == 0) {
-            cout << "kernel size must be odd!!!\n";
-            MPI_Abort(MPI_COMM_WORLD, 1);
-        }
-
-        input = readImage(inputPath);
+    // an even kernel has no centre pixel
+    if (kernelSize % 2 == 0) {
+        if (rank == 0) cout << "kernel size must be odd!!!\n";
+        MPI_Finalize();
+        return 1;
     }
 
-    Image output = input;
+    Image inputImage;
+    if (rank == 0) inputImage = readImage(inputPath);
+    Image outputImage = inputImage;
 
     double t0 = 0.0;
     if (rank == 0) t0 = MPI_Wtime();
-    MpiLowPassFilter(input, output, kernelSize);
+    MpiLowPassFilter(inputImage, outputImage, kernelSize);
     double t1 = 0.0;
     if (rank == 0) t1 = MPI_Wtime();
 
     if (rank == 0) {
-        writeImage(outputPath, output);
-        cout << "image:  " << output.width << " x " << output.height << "\n";
+        writeImage(outputPath, outputImage);
+        cout << "image:  " << outputImage.width << " x " << outputImage.height << "\n";
         cout << "ranks:  " << size << "\n";
         cout << "kernel: " << kernelSize << " x " << kernelSize << "\n";
         cout << "time:   " << (t1 - t0) * 1000 << " ms\n";
