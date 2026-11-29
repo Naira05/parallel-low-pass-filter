@@ -19,8 +19,8 @@ implemented sequentially, with OpenMP, and with MPI, then compared by run time.
 
 Reads PNG, JPG or BMP and always writes PNG, using [stb_image](https://github.com/nothings/stb)
 (public domain, headers in `src/common/`, nothing to install). Each version is its own
-single-file program. Arguments are `[input] [output] [kernel]`; the kernel is odd and
-defaults to 3, and input defaults to `data/input/lena.png`.
+single-file program. Arguments are `<input> <output> [kernel]`: input and output are required
+(the program crashes without them), and the kernel is optional, must be odd, and defaults to 3.
 
 ### Sequential
 
@@ -42,16 +42,21 @@ Run:
 
 ### MPI
 
-Needs an MPI toolchain (`mpic++` / `mpirun`; Open MPI on Linux here). Build:
+The number of processes is chosen at run time with `-np` (Linux) or `-n` (Windows).
+
+**Linux** (Open MPI, on Arch: `sudo pacman -S openmpi`):
 
 ```
 mpic++ -std=c++17 -O2 -Wall -Wextra src/mpi.cpp -o build/mpi
-```
-
-Run with a dynamic number of processes via `-np`:
-
-```
 mpirun -np 4 ./build/mpi data/input/lena.png data/output/lena_mpi.png 3
+```
+
+**Windows** (MS-MPI: `winget install Microsoft.msmpi` and `winget install Microsoft.msmpisdk`,
+then open a new terminal so `mpiexec` is on the PATH). Build with MinGW `g++` against the SDK:
+
+```
+g++ -std=c++17 -O2 -Wall -Wextra -I "C:\Program Files (x86)\Microsoft SDKs\MPI\Include" src/mpi.cpp -o build/mpi -L "C:\Program Files (x86)\Microsoft SDKs\MPI\Lib\x64" -lmsmpi
+mpiexec -n 4 .\build\mpi.exe data\input\lena.png data\output\lena_mpi.png 3
 ```
 
 Rank 0 splits the image into row bands plus a `radius`-row halo, sends each rank its band,

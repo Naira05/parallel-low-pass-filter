@@ -14,6 +14,19 @@ static void rowRange(int rank, int size, int height, int& start, int& end) {
     end = start + base + (rank < rem ? 1 : 0);
 }
 
+// rows [bandStart, bandEnd) a rank reads: its owned rows + `radius` halo rows on each side,
+// clipped to the image. a rank that owns no rows reads nothing.
+static void bandRange(int rank, int size, int height, int radius, int& bandStart, int& bandEnd) {
+    int start, end;
+    rowRange(rank, size, height, start, end);
+    if (start == end) {
+        bandStart = bandEnd = 0;
+        return;
+    }
+    bandStart = max(0, start - radius);
+    bandEnd = min(height, end + radius);
+}
+
 // mean filter across all ranks. input/output are the full image on rank 0 only;
 void MpiLowPassFilter(const Image& input, Image& output, int kernelSize) {
     int rank, size;
@@ -33,37 +46,27 @@ void MpiLowPassFilter(const Image& input, Image& output, int kernelSize) {
     int count = end - start;
 
     // the rows I read (the ones I own + halo)
-    int sendStart = (count > 0) ? max(0, start - radius) : 0;
-    int sendEnd = (count > 0) ? min(height, end + radius) : 0;
+    int sendStart, sendEnd;
+    bandRange(rank, size, height, radius, sendStart, sendEnd);
     int subRows = sendEnd - sendStart;
 
     // rank 0 sends every other rank its band (owned rows + halo)
-    Image sub;
-    sub.width = width;
-    sub.height = subRows;
-    sub.channels = channels;
-    sub.pixels.assign(subRows * rowBytes, 0);
+    vector<uint8_t> sub(subRows * rowBytes, 0);
     if (rank == 0) {
         for (int r = 1; r < size; r++) {
-            int s, e;
-            rowRange(r, size, height, s, e);
-            if (e == s) continue; // idle rank, owns nothing
-            int ss = max(0, s - radius);
-            int se = min(height, e + radius);
+            int ss, se;
+            bandRange(r, size, height, radius, ss, se);
+            if (se == ss) continue; // idle rank, owns nothing
             MPI_Send(input.pixels.data() + ss * rowBytes, (se - ss) * rowBytes, MPI_UNSIGNED_CHAR, r, 0, MPI_COMM_WORLD);
         }
         // rank 0 keeps its own band
-        copy(input.pixels.begin() + sendStart * rowBytes, input.pixels.begin() + sendEnd * rowBytes, sub.pixels.begin());
+        copy(input.pixels.begin() + sendStart * rowBytes, input.pixels.begin() + sendEnd * rowBytes, sub.begin());
     } else if (count > 0) {
-        MPI_Recv(sub.pixels.data(), subRows * rowBytes, MPI_UNSIGNED_CHAR, 0, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+        MPI_Recv(sub.data(), subRows * rowBytes, MPI_UNSIGNED_CHAR, 0, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
     }
 
     // filter owned rows only; neighbours come from the band, 0 padding outside the image
-    Image owned;
-    owned.width = width;
-    owned.height = count;
-    owned.channels = channels;
-    owned.pixels.assign(count * rowBytes, 0);
+    vector<uint8_t> owned(count * rowBytes, 0);
     int area = kernelSize * kernelSize;
     for (int grow = start; grow < end; grow++) {
         for (int col = 0; col < width; col++) {
@@ -76,10 +79,10 @@ void MpiLowPassFilter(const Image& input, Image& output, int kernelSize) {
                     for (int j = -radius; j <= radius; j++) {
                         int nCol = col + j;
                         if (nCol < 0 || nCol >= width) continue; // 0 padding
-                        sum += sub.pixels[pixelIndex(sub, lRow, nCol, ch)];
+                        sum += sub[(lRow * width + nCol) * channels + ch];
                     }
                 }
-                owned.pixels[pixelIndex(owned, grow - start, col, ch)] = uint8_t((sum + area / 2) / area);
+                owned[((grow - start) * width + col) * channels + ch] = uint8_t((sum + area / 2) / area);
             }
         }
     }
@@ -96,7 +99,7 @@ void MpiLowPassFilter(const Image& input, Image& output, int kernelSize) {
             displs[r] = s * rowBytes;
         }
     }
-    MPI_Gatherv(owned.pixels.data(), count * rowBytes, MPI_UNSIGNED_CHAR,
+    MPI_Gatherv(owned.data(), count * rowBytes, MPI_UNSIGNED_CHAR,
                 rank == 0 ? output.pixels.data() : nullptr,
                 recvCounts.data(), displs.data(), MPI_UNSIGNED_CHAR,
                 0, MPI_COMM_WORLD);
@@ -124,6 +127,8 @@ int main(int argc, char* argv[]) {
     if (rank == 0) inputImage = readImage(inputPath);
     Image outputImage = inputImage;
 
+    // wait for every rank (and rank 0's image read) so timing starts together
+    MPI_Barrier(MPI_COMM_WORLD);
     double t0 = 0.0;
     if (rank == 0) t0 = MPI_Wtime();
     MpiLowPassFilter(inputImage, outputImage, kernelSize);
