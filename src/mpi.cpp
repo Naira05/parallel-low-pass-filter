@@ -6,17 +6,16 @@
 
 using namespace std;
 
-// rows [start, end) owned by a rank; base + remainder split so any size works
-static void rowRange(int rank, int size, int height, int& start, int& end) {
+// rows [start, end) owned by a rank
+inline void rowRange(int rank, int size, int height, int& start, int& end) {
     int base = height / size;
     int rem = height % size;
     start = rank * base + min(rank, rem);
     end = start + base + (rank < rem ? 1 : 0);
 }
 
-// rows [bandStart, bandEnd) a rank reads: its owned rows + `radius` halo rows on each side,
-// clipped to the image. a rank that owns no rows reads nothing.
-static void bandRange(int rank, int size, int height, int radius, int& bandStart, int& bandEnd) {
+// rows [bandStart, bandEnd) a rank reads - its owned rows + halo rows
+inline void bandRange(int rank, int size, int height, int radius, int& bandStart, int& bandEnd) {
     int start, end;
     rowRange(rank, size, height, start, end);
     if (start == end) {
@@ -65,7 +64,7 @@ void MpiLowPassFilter(const Image& input, Image& output, int kernelSize) {
         MPI_Recv(sub.data(), subRows * rowBytes, MPI_UNSIGNED_CHAR, 0, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
     }
 
-    // filter owned rows only; neighbours come from the band, 0 padding outside the image
+    // filter owned rows only - neighbours come from the band
     vector<uint8_t> owned(count * rowBytes, 0);
     int area = kernelSize * kernelSize;
     for (int grow = start; grow < end; grow++) {
@@ -75,7 +74,7 @@ void MpiLowPassFilter(const Image& input, Image& output, int kernelSize) {
                 for (int i = -radius; i <= radius; i++) {
                     int nRow = grow + i;
                     if (nRow < 0 || nRow >= height) continue; // 0 padding
-                    int lRow = nRow - sendStart; // global -> band-local row
+                    int lRow = nRow - sendStart; // global to band-local row
                     for (int j = -radius; j <= radius; j++) {
                         int nCol = col + j;
                         if (nCol < 0 || nCol >= width) continue; // 0 padding

@@ -5,15 +5,15 @@ implemented sequentially, with OpenMP, and with MPI, then compared by run time.
 
 ## Layout
 
-| Folder         | Contents                                                        |
-| -------------- | --------------------------------------------------------------- |
+| Folder         | Contents                                                            |
+| -------------- | ------------------------------------------------------------------- |
 | `src/`         | Filter programs, each its own program (`sequential.cpp`, `mpi.cpp`) |
 | `src/common/`  | Shared image I/O (`image.h` + stb headers)                          |
-| `data/input/`  | Input images                                                    |
-| `data/output/` | Filtered images                                                 |
-| `analysis/`    | Timing scripts; `results/` for raw timings, `plots/` for charts |
-| `report/`      | Final report                                                    |
-| `docs/`        | Project brief                                                   |
+| `data/input/`  | Input images                                                        |
+| `data/output/` | Filtered images                                                     |
+| `analysis/`    | Timing scripts; `results/` for raw timings, `plots/` for charts     |
+| `report/`      | Final report                                                        |
+| `docs/`        | Project brief                                                       |
 
 ## Build and run
 
@@ -24,43 +24,38 @@ single-file program. Arguments are `<input> <output> [kernel]`: input and output
 
 ### Sequential
 
-Build (same on Linux and Windows, from the repo root):
+Linux:
 
 ```
-mkdir build
+mkdir -p build
 g++ -std=c++17 -O2 -Wall -Wextra src/sequential.cpp -o build/sequential
-```
-
-Run:
-
-```
-# Linux
 ./build/sequential data/input/lena.png data/output/lena_seq.png 3
-# Windows (PowerShell)
+```
+
+Windows:
+
+```
+mkdir -p build
+g++ -std=c++17 -O2 -Wall -Wextra src/sequential.cpp -o build/sequential
 .\build\sequential.exe data\input\lena.png data\output\lena_seq.png 3
 ```
 
 ### MPI
 
-The number of processes is chosen at run time with `-np` (Linux) or `-n` (Windows).
-
-**Linux** (Open MPI, on Arch: `sudo pacman -S openmpi`):
+Linux:
 
 ```
+mkdir -p build
 mpic++ -std=c++17 -O2 -Wall -Wextra src/mpi.cpp -o build/mpi
 mpirun -np 4 ./build/mpi data/input/lena.png data/output/lena_mpi.png 3
 ```
 
-**Windows** (MS-MPI: `winget install Microsoft.msmpi` and `winget install Microsoft.msmpisdk`,
-then open a new terminal so `mpiexec` is on the PATH). Build with MinGW `g++` against the SDK:
+Windows:
 
 ```
+mkdir -p build
 g++ -std=c++17 -O2 -Wall -Wextra -I "C:\Program Files (x86)\Microsoft SDKs\MPI\Include" src/mpi.cpp -o build/mpi -L "C:\Program Files (x86)\Microsoft SDKs\MPI\Lib\x64" -lmsmpi
 mpiexec -n 4 .\build\mpi.exe data\input\lena.png data\output\lena_mpi.png 3
 ```
-
-Rank 0 splits the image into row bands plus a `radius`-row halo, sends each rank its band,
-and gathers the filtered rows back. Output is byte-identical to the sequential version for
-any process count and odd kernel. Add `--oversubscribe` if `-np` exceeds your core count.
 
 Deadline: LMS submission 19/12/2026 11:59 pm.
