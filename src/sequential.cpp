@@ -1,4 +1,9 @@
-#include "image.h"
+#include <ctime>
+#include <iostream>
+#include <string>
+#include "common/image.h"
+
+using namespace std;
 
 // mean filter: each output pixel is the average of the kernelSize x kernelSize pixels around it.
 // 0 padding is used
@@ -23,4 +28,31 @@ void SequentiallowPassFilter(const Image& input, Image& output, int kernelSize) 
             }
         }
     }
+}
+
+int main(int argc, char* argv[]) {
+    string inputPath = argv[1];
+    string outputPath = argv[2];
+    int kernelSize = (argc > 3) ? stoi(argv[3]) : 3;
+
+    // an even kernel has no centre pixel
+    if (kernelSize % 2 == 0) {
+        cout << "kernel size must be odd!!!\n";
+        return 1;
+    }
+
+    Image inputImage = readImage(inputPath);
+    Image outputImage = inputImage;
+
+    clock_t startTime = clock();
+    SequentiallowPassFilter(inputImage, outputImage, kernelSize);
+    clock_t endTime = clock();
+
+    writeImage(outputPath, outputImage);
+
+    double elapsedMilliseconds = double(endTime - startTime) / CLOCKS_PER_SEC * 1000;
+    cout << "image:  " << inputImage.width << " x " << inputImage.height << "\n";
+    cout << "kernel: " << kernelSize << " x " << kernelSize << "\n";
+    cout << "time:   " << elapsedMilliseconds << " ms\n";
+    return 0;
 }
