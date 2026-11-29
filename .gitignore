@@ -1,0 +1,16 @@
+# Build output
+build/
+bin/
+*.o
+*.obj
+*.exe
+*.out
+
+# Generated images
+data/output/*
+!data/output/.gitkeep
+
+# IDE
+.vscode/
+.vs/
+.idea/
