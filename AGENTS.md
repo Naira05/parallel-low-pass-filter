@@ -34,7 +34,7 @@ Don't rely on memory for APIs, flags, or library behavior. Search the web or rea
 
 - Simple, plain code. No clever tricks, no unneeded abstractions.
 - Clear names over comments. Short functions that do one thing.
-- Comments are short, plain English, and explain why, not what.
+- Comments are lowercase, short, and explain why, not what.
 - Match the style already in the repo. Don't reformat files you didn't change.
 - Don't copy code from other teams or online without saying so.
 
@@ -56,13 +56,16 @@ Rules: only add verified facts, never guesses. One line each. If a line is outda
 ## Project notes
 
 <!-- add short verified lines here -->
-- Image I/O uses stb_image v2.34 / stb_image_write v1.19 in common/ (nothings/stb commit 6b5799b); build needs -Icommon.
+- Image I/O uses stb_image v2.34 / stb_image_write v1.19 in src/common/ (nothings/stb commit 6b5799b); programs include "common/image.h", no -I flag needed.
 - We chose stb over the TA's C++/CLI template because the template only builds on Windows and a teammate uses Arch Linux.
 - data/input/lena.png is a 512x512 RGBA PNG (alpha all 255, R==G==B); readImage drops alpha, so it loads as 3 channels.
 - Image.channels comes from the file minus alpha (1 or 3); filter loops must use image.channels, never a fixed 3.
 - Borders use zero padding (team decision): skip outside neighbours, still divide by k*k. Parallel versions must match.
-- common/ holds only image I/O (image.h, header-only); it defines stb's code, so include it from one .cpp per program.
-- Each version (sequential/openmp/mpi) keeps its own filter loop in its own folder; never move the filter into common/.
+- src/common/image.h defines STB_IMAGE_IMPLEMENTATION / STB_IMAGE_WRITE_IMPLEMENTATION. Safe only because each binary is a single .cpp; if a binary ever has two .cpp, keep those defines in exactly one TU (or a dedicated image.cpp).
+- Each version is its own single-file program with its own main in src/ (sequential.cpp, mpi.cpp); the filter loop is duplicated per binary because each has its own main. Shared image I/O lives in src/common/.
+- MPI (src/mpi.cpp, build with mpic++, run with mpirun -np N): rank 0 sends each rank its owned rows +/- radius halo via MPI_Send, each rank filters only its owned rows, MPI_Gatherv collects. Output is byte-identical to sequential for any np and odd kernel (tested np=1..8, kernels 1/3/5/7, idle ranks np>height).
+- MPI/sequential args: <input> <output> [kernel]. Input and output are required (no defaults; missing ones crash); kernel defaults to 3. MPI times total (distribute+compute+gather) with MPI_Wtime, so it can exceed sequential on small images.
+- Windows MPI (MS-MPI 10.1 runtime + SDK via winget): g++ -std=c++17 -O2 -Wall -Wextra -I "C:\Program Files (x86)\Microsoft SDKs\MPI\Include" src/mpi.cpp -o build/mpi -L "C:\Program Files (x86)\Microsoft SDKs\MPI\Lib\x64" -lmsmpi, then mpiexec -n 4 .\build\mpi.exe <in> <out> 3. MinGW links msmpi.lib directly.
 - Filtering split into row ranges gives identical output to one pass (tested 2..512 parts), so splitting by rows is safe.
 - Even kernel sizes are rejected in main (team decision): the loops read (k+1)^2 pixels but divide by k^2. All versions must reject them.
 - No error handling (team decision): a missing input file silently gives a 0 x 0 image and ~0 ms, so check the "image:" line.

@@ -1,13 +1,13 @@
 #include <ctime>
 #include <iostream>
 #include <string>
-#include "image.h"
+#include "common/image.h"
 
 using namespace std;
 
 // mean filter: each output pixel is the average of the kernelSize x kernelSize pixels around it.
 // 0 padding is used
-void lowPassFilter(const Image& input, Image& output, int kernelSize) {
+void SequentialLowPassFilter(const Image& input, Image& output, int kernelSize) {
     int radius = kernelSize / 2;
     int area = kernelSize * kernelSize;
 
@@ -24,7 +24,7 @@ void lowPassFilter(const Image& input, Image& output, int kernelSize) {
                         sum += input.pixels[pixelIndex(input, nRow, nCol, channel)];
                     }
                 }
-                output.pixels[pixelIndex(output, row, col, channel)] = uint8_t((sum + area / 2) / area); // round to nearest whole number 
+                output.pixels[pixelIndex(output, row, col, channel)] = uint8_t((sum + area / 2) / area); // round to nearest whole number
             }
         }
     }
@@ -45,7 +45,7 @@ int main(int argc, char* argv[]) {
     Image outputImage = inputImage;
 
     clock_t startTime = clock();
-    lowPassFilter(inputImage, outputImage, kernelSize);
+    SequentialLowPassFilter(inputImage, outputImage, kernelSize);
     clock_t endTime = clock();
 
     writeImage(outputPath, outputImage);
