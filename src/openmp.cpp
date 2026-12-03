@@ -44,7 +44,7 @@ int main(int argc, char* argv[]) {
     string scheduleMethod = (argc > 5) ? argv[5] : "static";
     int chunk = (argc > 6) ? stoi(argv[6]) : 0;
 
-    // Set the OpenMP scheduling method based on user input
+    // set the openmp scheduling method based on user input
     omp_sched_t scheduleType;
     if (scheduleMethod == "static") {
         scheduleType = omp_sched_static;
@@ -53,7 +53,7 @@ int main(int argc, char* argv[]) {
     } else if (scheduleMethod == "guided") {
         scheduleType = omp_sched_guided;
     } else {
-        cout << "Invalid schedule method. Using default static scheduling.\n";
+        cout << "invalid schedule method, using default static scheduling!\n";
         scheduleType = omp_sched_static;
     }
     omp_set_schedule(scheduleType, chunk);

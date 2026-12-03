@@ -20,7 +20,7 @@ __pycache__/
 .venv/
 venv/
 
-# Report build files (LaTeX)
+# Report build files
 *.aux
 *.log
 *.toc
@@ -28,6 +28,7 @@ venv/
 *.fdb_latexmk
 *.synctex.gz
 *.xdv
+report/
 
 # IDE
 .vscode/
