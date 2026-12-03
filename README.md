@@ -69,7 +69,15 @@ Arguments: `<program> <input> <output> [kernel]`
 - `[kernel]` is an optional odd integer and defaults to `3`.
 - Configure the number of ranks in the MPI launcher: use `mpirun -np <ranks>` or `mpiexec -n <ranks>` before the program name, as in the examples above.
 
-### OpenMP 
+### OpenMP
+
+Linux:
+
+```
+mkdir -p build
+g++ -std=c++17 -O2 -Wall -Wextra -fopenmp src/openmp.cpp -o build/openmp
+./build/openmp data/input/lena_512.png data/output/lena_512_omp.png 11 5
+```
 
 Windows:
 
