@@ -1,8 +1,9 @@
-#include <ctime>
+
 #include <iostream>
 #include <string>
 #include "common/image.h"
 #include <omp.h>
+#include <omp_llvm.h>
 using namespace std;
 
 // mean filter: each output pixel is the average of the kernelSize x kernelSize pixels around it.
@@ -11,7 +12,7 @@ void OpenMPLowPassFilter(const Image& input, Image& output, int kernelSize) {
     int radius = kernelSize / 2;
     int area = kernelSize * kernelSize;
 
-    #pragma omp parallel for collapse(2)  schedule(static)
+    #pragma omp parallel for collapse(2)  schedule(runtime)
 
     for (int row = 0; row < input.height; row++) {
         for (int col = 0; col < input.width; col++) {
@@ -39,6 +40,24 @@ int main(int argc, char* argv[]) {
 
     int numThreads = (argc > 4) ? stoi(argv[4]) : 4;
     omp_set_num_threads(numThreads);
+
+    string scheduleMethod = (argc > 5) ? argv[5] : "static";
+    int chunk = (argc > 6) ? stoi(argv[6]) : 0;
+
+    // Set the OpenMP scheduling method based on user input
+    omp_sched_t scheduleType;
+    if (scheduleMethod == "static") {
+        scheduleType = omp_sched_static;
+    } else if (scheduleMethod == "dynamic") {
+        scheduleType = omp_sched_dynamic;
+    } else if (scheduleMethod == "guided") {
+        scheduleType = omp_sched_guided;
+    } else {
+        cout << "Invalid schedule method. Using default static scheduling.\n";
+        scheduleType = omp_sched_static;
+    }
+    omp_set_schedule(scheduleType, chunk);
+
 
     // an even kernel has no centre pixel
     if (kernelSize % 2 == 0) {

@@ -58,4 +58,19 @@ g++ -std=c++17 -O2 -Wall -Wextra -I "C:\Program Files (x86)\Microsoft SDKs\MPI\I
 mpiexec -n 4 .\build\mpi.exe data\input\lena_512.png data\output\lena_512_mpi.png 3
 ```
 
-Deadline: LMS submission 19/12/2026 11:59 pm.
+
+### OpenMP 
+
+Windows:
+
+```
+mkdir -p build
+g++ -std=c++17 -O2 -Wall -Wextra -fopenmp src/openmp.cpp -o build/openmp
+.\build\openmp.exe data\input\lena.png data\output\lena_omp.png 11 5 
+```
+
+#### Arguments
+<program> <input> <output> [kernel] [threads] [schedule] [chunk]
+
+
+
