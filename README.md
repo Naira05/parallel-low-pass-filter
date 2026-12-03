@@ -59,14 +59,22 @@ mpiexec -n 4 .\build\mpi.exe data\input\lena_512.png data\output\lena_512_mpi.pn
 ```
 
 
-### OpenMP 
+### OpenMP
+
+Linux:
+
+```
+mkdir -p build
+g++ -std=c++17 -O2 -Wall -Wextra -fopenmp src/openmp.cpp -o build/openmp
+./build/openmp data/input/lena_512.png data/output/lena_512_omp.png 11 5
+```
 
 Windows:
 
 ```
 mkdir -p build
 g++ -std=c++17 -O2 -Wall -Wextra -fopenmp src/openmp.cpp -o build/openmp
-.\build\openmp.exe data\input\lena.png data\output\lena_omp.png 11 5 
+.\build\openmp.exe data\input\lena_512.png data\output\lena_512_omp.png 11 5
 ```
 
 #### Arguments
