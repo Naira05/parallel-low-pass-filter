@@ -29,7 +29,7 @@ Linux:
 ```
 mkdir -p build
 g++ -std=c++17 -O2 -Wall -Wextra src/sequential.cpp -o build/sequential
-./build/sequential data/input/lena.png data/output/lena_seq.png 3
+./build/sequential data/input/lena_512.png data/output/lena_512_seq.png 3
 ```
 
 Windows:
@@ -37,7 +37,7 @@ Windows:
 ```
 mkdir -p build
 g++ -std=c++17 -O2 -Wall -Wextra src/sequential.cpp -o build/sequential
-.\build\sequential.exe data\input\lena.png data\output\lena_seq.png 3
+.\build\sequential.exe data\input\lena_512.png data\output\lena_512_seq.png 3
 ```
 
 ### MPI
@@ -47,7 +47,7 @@ Linux:
 ```
 mkdir -p build
 mpic++ -std=c++17 -O2 -Wall -Wextra src/mpi.cpp -o build/mpi
-mpirun -np 4 ./build/mpi data/input/lena.png data/output/lena_mpi.png 3
+mpirun -np 4 ./build/mpi data/input/lena_512.png data/output/lena_512_mpi.png 3
 ```
 
 Windows:
@@ -55,7 +55,7 @@ Windows:
 ```
 mkdir -p build
 g++ -std=c++17 -O2 -Wall -Wextra -I "C:\Program Files (x86)\Microsoft SDKs\MPI\Include" src/mpi.cpp -o build/mpi -L "C:\Program Files (x86)\Microsoft SDKs\MPI\Lib\x64" -lmsmpi
-mpiexec -n 4 .\build\mpi.exe data\input\lena.png data\output\lena_mpi.png 3
+mpiexec -n 4 .\build\mpi.exe data\input\lena_512.png data\output\lena_512_mpi.png 3
 ```
 
 Deadline: LMS submission 19/12/2026 11:59 pm.
