@@ -3,7 +3,6 @@
 #include <string>
 #include "common/image.h"
 #include <omp.h>
-#include <omp_llvm.h>
 using namespace std;
 
 // mean filter: each output pixel is the average of the kernelSize x kernelSize pixels around it.
@@ -11,11 +10,13 @@ using namespace std;
 void OpenMPLowPassFilter(const Image& input, Image& output, int kernelSize) {
     int radius = kernelSize / 2;
     int area = kernelSize * kernelSize;
+    const int height = input.height;
+    const int width = input.width;
 
     #pragma omp parallel for collapse(2)  schedule(runtime)
 
-    for (int row = 0; row < input.height; row++) {
-        for (int col = 0; col < input.width; col++) {
+    for (int row = 0; row < height; row++) {
+        for (int col = 0; col < width; col++) {
             for (int channel = 0; channel < input.channels; channel++) {
                 int sum = 0;
                 for (int i = -radius; i <= radius; i++) {
