@@ -3,6 +3,7 @@
 #include <string>
 #include "common/image.h"
 #include <omp.h>
+#include <omp_llvm.h>
 using namespace std;
 
 // mean filter: each output pixel is the average of the kernelSize x kernelSize pixels around it.
