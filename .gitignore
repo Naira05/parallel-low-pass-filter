@@ -9,6 +9,7 @@ bin/
 *.so
 *.dll
 *.lib
+*.rar
 
 # Generated images
 data/output/*
@@ -28,7 +29,6 @@ venv/
 *.fdb_latexmk
 *.synctex.gz
 *.xdv
-report/
 
 # IDE
 .vscode/
