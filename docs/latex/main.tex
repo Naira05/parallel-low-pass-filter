@@ -1,0 +1,283 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{mathptmx}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs,multirow,longtable,array}
+\usepackage{amsmath}
+\usepackage{caption,subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink]{cleveref}
+
+\graphicspath{{figures/}{assets/}{data/}}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{itemsep=2pt,topsep=3pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\renewcommand{\arraystretch}{1.12}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\cfoot{\thepage}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+
+\newcommand{\imgdir}{../../data/input}
+\newcommand{\outdir}{../../data/output}
+
+\begin{document}
+%------------------------------------------------------------------ title page
+\begin{titlepage}
+\centering\vspace*{0.3in}
+\includegraphics[width=2in]{asu_logo.png}\\[14pt]
+{\Large\bfseries Faculty of Engineering, Ain Shams University}\\[6pt]
+{\large CSE421: High-Performance Computing}\\[36pt]
+{\Large\bfseries Project Report}\\[8pt]
+{\large Parallelization of the Low-Pass Filter}\\[22pt]
+\href{https://github.com/Naira05/parallel-low-pass-filter}{\underline{GitHub Repository}}\\[48pt]
+\begin{tabular}{@{}ll@{}}
+El-Sharqawy Wael \quad & \quad 23P0360\\
+Naira Wasseem \quad & \quad 23P0373\\
+Mohamed Morsi \quad & \quad 23P0097\\
+Esraa Mustafa \quad & \quad 23P0386\\
+Sara Ahmed \quad & \quad 23P0184
+\end{tabular}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+%------------------------------------------------------------------ 1
+\section{Introduction}
+High-performance computing (HPC) uses computing resources efficiently to solve problems that demand substantial processing time or capacity. As datasets and workloads grow, executing every operation one after another can become a bottleneck. Parallelization is a widely used HPC approach: divide work that can be performed independently among multiple processing units, then coordinate and combine the results. Its benefit depends on the workload and the cost of coordination, so parallel execution does not guarantee a speedup for every input size or configuration.
+
+Image filtering is a useful example of this approach. For a given image, the filtered value at each pixel is computed from a local neighborhood. Once the input image is available, the calculation for one output pixel does not depend on the calculation for another, making the image a data-parallel workload. Larger images contain more pixels and therefore more independent calculations to distribute. Parallel versions still need to handle practical costs such as thread scheduling, process communication, and data movement.
+
+%------------------------------------------------------------------ 2
+\section{Objective}
+This project applies a low-pass (mean) filter to four images at three resolutions each and compares three implementations of the same calculation:
+\begin{itemize}
+\item \textbf{Sequential baseline:} one process visits and filters every pixel in order. This provides a reference for output correctness and for calculating parallel speedup.
+\item \textbf{OpenMP:} multiple threads on a shared-memory machine process different image positions. The implementation uses a collapsed row/column loop with configurable scheduling and thread count.
+\item \textbf{MPI:} multiple processes (ranks) divide the image rows among themselves. Since a pixel near a partition boundary needs neighboring input rows, the implementation includes halo rows and communicates image bands and results.
+\end{itemize}
+The comparison examines how input size, kernel size, parallelization technique, OpenMP thread count and scheduling, and MPI rank count affect execution time. It also considers parallel overhead: OpenMP scheduling and MPI data exchange can reduce or outweigh the benefit of doing pixel calculations concurrently, particularly when the per-pixel work is small.
+
+The filter supports only odd kernel sizes $k$. Every element of the $k\times k$ kernel is weighted equally, so each output channel value is the mean of its neighborhood:
+\begin{equation}
+  O(x,y)=\frac{1}{k^{2}}\sum_{i=-r}^{r}\sum_{j=-r}^{r} I(x+i,\,y+j),\qquad r=\frac{k-1}{2},
+\end{equation}
+where out-of-image neighbors are treated as zero (zero padding). For $k=3$ the kernel is
+\begin{equation}
+  \frac{1}{9}\begin{pmatrix}1&1&1\\1&1&1\\1&1&1\end{pmatrix}.
+\end{equation}
+The input reader discards the alpha channel, so the filter operates on the RGB channels of the RGBA PNG inputs. The cost per pixel grows with $k^{2}$, which is why this report evaluates three kernel sizes ($3$, $27$, and $49$) that span a $267\times$ range in arithmetic work per pixel.
+
+%------------------------------------------------------------------ 3
+\section{Dataset}
+The repository contains four images, each at three resolutions, for 12 inputs in total (\cref{tab:dataset}). Resolutions are named by the longest side (512, 1024, 2048~px). Two images are square (\texttt{bird}, \texttt{lena}); \texttt{flower} is wider than tall and \texttt{landscape} is taller than wide, so the set also exercises non-square row partitioning. \texttt{lena} is visually grayscale, while the other three are colour images.
+
+\begin{table}[H]
+\centering\small
+\input{tables/dataset}
+\caption{Input dataset (\texttt{data/input/}). Pixel counts are per image.}\label{tab:dataset}
+\end{table}
+
+The PNG files use the RGBA colour type; the shared image loader removes alpha, leaving three processed channels per pixel. \Cref{fig:dataset} shows the four images at their smallest resolution.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.23\textwidth}\centering\includegraphics[width=\linewidth]{\imgdir/bird_512.png}\caption{\texttt{bird}\\$512{\times}512$}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.23\textwidth}\centering\includegraphics[width=\linewidth]{\imgdir/flower_512.png}\caption{\texttt{flower}\\$512{\times}348$}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.23\textwidth}\centering\includegraphics[width=\linewidth]{\imgdir/landscape_512.png}\caption{\texttt{landscape}\\$422{\times}512$}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.23\textwidth}\centering\includegraphics[width=\linewidth]{\imgdir/lena_512.png}\caption{\texttt{lena}\\$512{\times}512$}\end{subfigure}
+\caption{The four dataset images at the 512-px resolution. The 1024- and 2048-px versions are the same images scaled by $2\times$ and $4\times$.}\label{fig:dataset}
+\end{figure}
+
+%------------------------------------------------------------------ 4
+\section{Implementation}
+The filter applies the same local averaging operation across the image. The implementations differ in how they organize and distribute that work:
+\begin{itemize}
+\item \textbf{Sequential:} processes pixels one at a time and serves as the baseline for correctness and performance comparisons.
+\item \textbf{OpenMP:} uses multiple threads that share memory to process different image regions. Static, dynamic, and guided schedules represent different ways to assign work to threads; dynamic scheduling is tested with chunk sizes 2 and 16.
+\item \textbf{MPI:} uses multiple processes to work on portions of the image. Processes need neighboring image data at partition boundaries, so communication is part of the distributed approach.
+\end{itemize}
+The implementations are intended to produce equivalent filtered images. Each implementation measures its filtering interval with a built-in timer and reports elapsed milliseconds.
+
+\Cref{fig:samples} shows sample outputs: for each image at 1024~px, the input and the filtered results for the three kernel sizes. Larger kernels blur progressively more detail away, and zero padding darkens the image borders.
+
+\begin{figure}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{2pt}
+\newcommand{\sample}[2]{\includegraphics[width=0.215\textwidth,height=0.15\textheight,keepaspectratio]{#1}}
+\begin{tabular}{@{}rcccc@{}}
+ & Input & $k=3$ & $k=27$ & $k=49$\\[2pt]
+\rotatebox{90}{\hspace{6pt}\texttt{bird\_1024}} & \sample{\imgdir/bird_1024.png}{} & \sample{\outdir/bird_1024_3.png}{} & \sample{\outdir/bird_1024_27.png}{} & \sample{\outdir/bird_1024_49.png}{}\\
+\rotatebox{90}{\hspace{3pt}\texttt{flower\_1024}} & \sample{\imgdir/flower_1024.png}{} & \sample{\outdir/flower_1024_3.png}{} & \sample{\outdir/flower_1024_27.png}{} & \sample{\outdir/flower_1024_49.png}{}\\
+\rotatebox{90}{\hspace{0pt}\texttt{landscape\_1024}} & \sample{\imgdir/landscape_1024.png}{} & \sample{\outdir/landscape_1024_3.png}{} & \sample{\outdir/landscape_1024_27.png}{} & \sample{\outdir/landscape_1024_49.png}{}\\
+\rotatebox{90}{\hspace{6pt}\texttt{lena\_1024}} & \sample{\imgdir/lena_1024.png}{} & \sample{\outdir/lena_1024_3.png}{} & \sample{\outdir/lena_1024_27.png}{} & \sample{\outdir/lena_1024_49.png}{}
+\end{tabular}
+\caption{Sample inputs (\texttt{data/input/}) and filtered outputs (\texttt{data/output/}) for kernel sizes $3$, $27$, and $49$. The output set contains 36 images: three per input.}\label{fig:samples}
+\end{figure}
+
+%------------------------------------------------------------------ 5
+\section{Experiments}
+\subsection{Test System}
+The following benchmarks are collected on the same workstation: Intel Core i5-1135G7 at 2.40~GHz, with 4 cores and 4 logical processors, 8~GB of RAM, and Windows 10. Because the machine exposes only 4 logical processors, the 8- and 16-worker OpenMP and MPI configurations oversubscribe the hardware.
+
+\subsection{Benchmark Design}
+The benchmark tests the 12 images with kernel sizes 3, 27, and 49, for 576 configurations in total (\cref{tab:design}). Each configuration is intended to run 10 times and only the median time is saved, to \texttt{sequential.csv}, \texttt{openmp.csv}, and \texttt{mpi.csv}.
+
+\begin{table}[H]
+\centering\small
+\input{tables/design}
+\caption{Benchmark configuration space.}\label{tab:design}
+\end{table}
+
+\noindent\textbf{Metrics.} For each configuration, speedup is the plain ratio of time before to time after, $S=T_{\text{seq}}/T_{\text{par}}$, where $T_{\text{seq}}$ is the sequential median for the same image and kernel and $T_{\text{par}}$ is the reported median parallel time. No separate accounting is made for communication time: the reported times are used as measured. Parallel efficiency is $E=S/p$ for $p$ workers (threads or ranks). Where results are averaged over images, the average is the ordinary arithmetic mean of the per-image speedups. ``Typical OpenMP'' denotes the mean over the four schedules; ``best schedule'' takes the fastest schedule per image, kernel, and worker count.
+
+\subsection{Experiment 1: Sequential Baseline}
+\Cref{tab:seq} records the sequential median for all 36 image-kernel pairs, and \cref{fig:seq} plots them against image size. Time grows with pixel count, and grows with kernel size at a rate approaching the expected $k^{2}$: the mean time over the 12 images rises from 65~ms ($k{=}3$) to 3941~ms ($k{=}27$, $60\times$) and 14028~ms ($k{=}49$, $214\times$), against ideal ratios of $81\times$ and $267\times$.
+
+\begin{table}[H]
+\centering\small
+\input{tables/seq}
+\caption{Sequential median time (ms) per image and kernel size.}\label{tab:seq}
+\end{table}
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.62\textwidth]{fig_seq_scaling.pdf}
+\caption{Sequential time versus pixel count (log scale on both axes). Markers show individual images; lines connect the mean at each resolution.}\label{fig:seq}
+\end{figure}
+
+\subsection{Experiment 2: OpenMP Schedules and Thread Counts}
+\Cref{tab:ompsched} and \cref{fig:ompheat} show the mean speedup of each of the 12 OpenMP configurations across all 12 images.
+
+\begin{table}[H]
+\centering\small
+\input{tables/omp_sched}
+\caption{OpenMP mean speedup over sequential, by kernel, schedule and thread count (12 images). Best value per kernel in bold.}\label{tab:ompsched}
+\end{table}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_omp_heatmap.pdf}
+\caption{OpenMP mean speedup by schedule and thread count for each kernel size.}\label{fig:ompheat}
+\end{figure}
+
+\Cref{tab:schedwins} counts, over the 108 image-kernel-thread-count cases, which schedule was fastest. No schedule dominates: guided wins most often (35), followed by dynamic with chunk 16 (30), static (22) and dynamic with chunk 2 (21). The choice matters most when the work is small: the median ratio between the slowest and fastest schedule is $1.57\times$ at $k{=}3$, $1.15\times$ at $k{=}27$, and only $1.06\times$ at $k{=}49$.
+
+\begin{table}[H]
+\centering\small
+\input{tables/sched_wins}
+\caption{Number of image-thread-count cases (out of 36 per kernel) in which each OpenMP schedule was fastest.}\label{tab:schedwins}
+\end{table}
+
+\Cref{tab:ompres} shows how OpenMP speedup varies with image size.
+
+\begin{table}[H]
+\centering\small
+\input{tables/omp_res}
+\caption{OpenMP mean speedup by resolution and kernel size (all 12 configurations).}\label{tab:ompres}
+\end{table}
+
+\subsection{Experiment 3: MPI Rank Counts}
+\Cref{tab:mpiranks} gives MPI speedup and efficiency for 4, 8, and 16 ranks, and \cref{tab:mpires} breaks speedup down by resolution.
+
+\begin{table}[H]
+\centering\small
+\input{tables/mpi_ranks}
+\caption{MPI mean speedup and parallel efficiency over the 12 images.}\label{tab:mpiranks}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\input{tables/mpi_res}
+\caption{MPI mean speedup by resolution and kernel size (averaged over 4, 8 and 16 ranks).}\label{tab:mpires}
+\end{table}
+
+\subsection{Experiment 4: OpenMP versus MPI at Matched Worker Counts}
+\Cref{tab:h2h} compares the two approaches at the same number of workers, and \cref{fig:workers} shows the same data with the range across images. The last column counts the images (out of 12) for which MPI beat the best OpenMP schedule at that worker count.
+
+\begin{table}[H]
+\centering\small
+\input{tables/h2h}
+\caption{Mean speedup of OpenMP and MPI at matched worker counts.}\label{tab:h2h}
+\end{table}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_workers_speedup.pdf}
+\caption{Speedup versus workers. Lines are means over the 12 images (OpenMP: over the four schedules); shaded bands span the minimum to maximum image.}\label{fig:workers}
+\end{figure}
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.6\textwidth]{fig_efficiency.pdf}
+\caption{Parallel efficiency versus worker count.}\label{fig:eff}
+\end{figure}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_resolution.pdf}
+\caption{Speedup by resolution (mean over worker counts; OpenMP over schedules as well).}\label{fig:res}
+\end{figure}
+
+\subsection{Experiment 5: Image Shape and Content}
+The dataset contains square, wide (\texttt{flower}) and tall (\texttt{landscape}) images. \Cref{tab:orient} groups results by shape, and \cref{tab:byimage} by image; \cref{fig:imgheat} shows the best speedup achieved for every individual image and kernel.
+
+\begin{table}[H]
+\centering\small
+\input{tables/orient}
+\caption{Mean speedup by image shape (all worker counts).}\label{tab:orient}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\input{tables/byimage}
+\caption{Mean speedup by image (all worker counts).}\label{tab:byimage}
+\end{table}
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.78\textwidth]{fig_image_heatmap.pdf}
+\caption{Best achieved speedup per image and kernel size.}\label{fig:imgheat}
+\end{figure}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{fig_abs_time.pdf}
+\caption{Absolute time for the 2048-px images with the largest kernels: sequential versus the fastest OpenMP and MPI configuration.}\label{fig:abs}
+\end{figure}
+
+%------------------------------------------------------------------ 6
+\section{Discussion}
+\paragraph{Kernel size controls whether parallelism pays off.}
+At $k{=}3$ the per-pixel work is so small that parallel overheads consume the gain: OpenMP averages only $1.30\times$ and 63 of its 144 configurations are slower than sequential, as are 9 of 36 MPI configurations. All of these slowdowns occur at $k{=}3$, mostly on 512-px images. At $k{=}27$ and $k{=}49$ every configuration is faster than the baseline, with OpenMP averaging about $2.8\times$.
+
+\paragraph{OpenMP saturates early.}
+At $k{=}27$ and $49$ OpenMP speedup is essentially flat from 4 to 16 threads (about $2.8\times$; \cref{tab:h2h,fig:workers}), so efficiency falls from about 70\% at 4 threads to under 20\% at 16 (\cref{fig:eff}). The machine has only 4 logical processors, so 4 threads already occupy all of them and the 8- and 16-thread runs are oversubscribed, which is consistent with the plateau. That the plateau sits near $2.8\times$ rather than $4\times$ suggests further limits such as memory bandwidth, which these measurements cannot separate. Schedule choice has a much smaller effect than thread count at large kernels (median best/worst ratio $1.06\times$ at $k{=}49$), and no schedule wins consistently.
+
+\paragraph{MPI wins at the largest kernel, OpenMP at the middle one.}
+At $k{=}49$ MPI is faster than the best OpenMP schedule in 28 of 36 matched cases and averages $3.37\times$ with 4 ranks versus $2.75\times$ for typical OpenMP. At $k{=}27$ OpenMP is ahead (MPI beats the best schedule in only 4 of 36 cases). MPI performance degrades as ranks are added (efficiency at $k{=}49$ falls from 84\% at 4 ranks to 20\% at 16), consistent with growing halo-exchange and band-distribution cost on a machine with only 4 logical processors to run the ranks. At $k{=}3$, MPI with 4 ranks ($1.97\times$) clearly beats typical OpenMP ($1.26\times$), but at 16 ranks MPI ($1.19\times$) falls behind OpenMP ($1.35\times$).
+
+\paragraph{Resolution and shape.}
+MPI speedup improves with resolution at $k{=}3$ and $k{=}27$ and, at $k{=}49$, from 512 to 1024~px (\cref{tab:mpires}), consistent with fixed communication cost being amortized over more pixels; OpenMP shows a similar rise from 512 to 1024~px but not beyond (\cref{tab:ompres}). The wide \texttt{flower} images obtain the highest MPI speedup at $k{=}49$ ($3.60\times$) and the lowest at $k{=}3$ ($1.23\times$), while tall and square images fall in between (\cref{tab:orient}). With only one wide and one tall image, differences between shapes cannot be separated from differences between image files, so we do not draw a conclusion about orientation.
+
+\paragraph{Practical recommendation.}
+For small kernels, neither approach is worthwhile on small images; if parallelism is used, 4 MPI ranks gave the best results. For large kernels, MPI with 4 ranks gave the best average speedup ($3.37\times$ at $k{=}49$) and OpenMP with 4 to 8 threads and any schedule is a simpler alternative at $k{=}27$. Beyond 4 workers there was no benefit on this machine.
+
+\paragraph{Limitations.}
+\begin{itemize}
+\item \emph{Baseline reliability.} The sequential baseline is not perfectly consistent with the parallel runs. Some sequential times scale oddly with image size (for example, \texttt{flower} at $k{=}49$ takes 9519~ms at 1024~px but 21146~ms at 2048~px, a $2.2\times$ increase for $4\times$ the pixels), and one MPI configuration (\texttt{flower\_1024}, $k{=}49$, 4 ranks) shows a speedup of $4.06\times$, above the number of ranks. Speedups for individual image-kernel pairs, and in particular maxima such as $4.01\times$ (OpenMP, \texttt{flower\_512}) and $4.08\times$ (MPI), should therefore be read with caution; aggregated results are more reliable than single cells.
+\item \emph{Timers.} The sequential times are recorded at integer-millisecond resolution and each approach uses its own timer API, so comparisons at $k{=}3$ (times of 7 to 165~ms) are particularly sensitive.
+\item \emph{Oversubscription.} The 8- and 16-worker configurations exceed the 4 logical processors.
+\item \emph{Single machine.} All runs come from one workstation, and with a median of 10 runs per configuration only the median is available, so run-to-run variance is not reported.
+\end{itemize}
+
+%------------------------------------------------------------------ 7
+\section{Conclusion}
+Across 576 configurations, parallelization pays off only when the per-pixel work is large enough: at $k{=}3$ OpenMP gives only a small average speedup ($1.30\times$) and a large share of its runs are slower than sequential, whereas for $k{=}27$ and $k{=}49$ both approaches deliver roughly $2.4$ to $3.4\times$. OpenMP reaches its plateau at about $2.8\times$ already with 4 threads, and its schedule choice has little effect for large kernels. MPI with 4 ranks provides the highest average speedup at $k{=}49$ ($3.37\times$), but its efficiency drops quickly as ranks are added. Given the baseline inconsistencies and oversubscription noted above, these findings should be treated as indicative; re-running the sequential baseline under the same timer as the parallel versions would be the most valuable next step.
+
+\clearpage
+\appendix
+\section{Full Result Table}
+{\small\input{tables/appendix}}
+
+\end{document}

@@ -1,0 +1,51 @@
+\begin{longtable}{@{}lrrrrrrl@{}}\caption{Median times (ms) for every image-kernel pair: sequential, MPI at 4/8/16 ranks, and the fastest of the 12 OpenMP configurations (with its schedule and thread count).}\label{tab:appendix}\\\toprule
+Image & $k$ & Seq. & MPI 4 & MPI 8 & MPI 16 & Best OpenMP & (schedule, threads) \\\midrule\endfirsthead
+\toprule Image & $k$ & Seq. & MPI 4 & MPI 8 & MPI 16 & Best OpenMP & (schedule, threads) \\\midrule\endhead
+bird\_512 & 3 & 9.0 & 5.2 & 6.7 & 11.9 & 16.3 & guided, 16 \\
+bird\_512 & 27 & 561.0 & 249.0 & 258.6 & 287.5 & 248.8 & dynamic (16), 8 \\
+bird\_512 & 49 & 2,006.5 & 553.4 & 661.8 & 605.7 & 634.8 & dynamic (16), 16 \\
+\midrule
+bird\_1024 & 3 & 37.0 & 17.7 & 22.1 & 29.0 & 18.5 & static, 8 \\
+bird\_1024 & 27 & 2,327.0 & 1,499.5 & 1,484.6 & 1,236.7 & 782.3 & static, 8 \\
+bird\_1024 & 49 & 8,444.0 & 2,352.1 & 2,285.6 & 2,300.3 & 2,775.9 & dynamic (2), 16 \\
+\midrule
+bird\_2048 & 3 & 150.0 & 47.6 & 52.8 & 65.8 & 66.8 & guided, 16 \\
+bird\_2048 & 27 & 10,313.5 & 4,014.2 & 3,518.1 & 3,649.6 & 2,812.6 & dynamic (16), 4 \\
+bird\_2048 & 49 & 32,966.5 & 8,802.0 & 8,839.8 & 8,899.2 & 10,370.2 & guided, 16 \\
+\midrule
+flower\_512 & 3 & 7.0 & 3.7 & 6.4 & 27.8 & 7.3 & static, 8 \\
+flower\_512 & 27 & 452.0 & 163.8 & 180.3 & 190.5 & 136.1 & dynamic (16), 8 \\
+flower\_512 & 49 & 1,955.0 & 506.6 & 524.6 & 558.8 & 487.0 & dynamic (16), 16 \\
+\midrule
+flower\_1024 & 3 & 23.0 & 26.1 & 30.6 & 30.8 & 20.2 & static, 4 \\
+flower\_1024 & 27 & 2,101.0 & 870.6 & 828.4 & 848.3 & 764.8 & guided, 8 \\
+flower\_1024 & 49 & 9,519.0 & 2,347.1 & 2,410.2 & 2,334.9 & 2,742.9 & dynamic (16), 4 \\
+\midrule
+flower\_2048 & 3 & 134.0 & 84.6 & 109.6 & 50.2 & 55.5 & guided, 16 \\
+flower\_2048 & 27 & 6,929.0 & 1,953.1 & 2,109.7 & 2,064.8 & 1,853.9 & guided, 16 \\
+flower\_2048 & 49 & 21,145.5 & 6,798.6 & 6,947.6 & 6,853.7 & 7,148.1 & static, 4 \\
+\midrule
+landscape\_512 & 3 & 7.0 & 4.6 & 4.8 & 13.2 & 7.1 & static, 16 \\
+landscape\_512 & 27 & 517.0 & 169.3 & 193.9 & 257.3 & 166.2 & guided, 16 \\
+landscape\_512 & 49 & 1,832.0 & 489.7 & 559.6 & 670.6 & 582.4 & guided, 4 \\
+\midrule
+landscape\_1024 & 3 & 44.0 & 20.4 & 22.5 & 61.1 & 17.6 & dynamic (2), 4 \\
+landscape\_1024 & 27 & 2,552.0 & 651.6 & 905.6 & 1,090.8 & 668.9 & dynamic (16), 4 \\
+landscape\_1024 & 49 & 7,348.0 & 2,387.7 & 2,922.7 & 3,003.1 & 2,410.0 & dynamic (16), 16 \\
+\midrule
+landscape\_2048 & 3 & 135.0 & 68.8 & 95.1 & 121.8 & 76.1 & dynamic (16), 4 \\
+landscape\_2048 & 27 & 8,245.0 & 3,129.6 & 3,013.6 & 2,927.1 & 2,575.2 & guided, 8 \\
+landscape\_2048 & 49 & 28,179.0 & 8,421.8 & 8,468.5 & 8,177.0 & 9,561.0 & static, 16 \\
+\midrule
+lena\_512 & 3 & 12.0 & 10.3 & 19.1 & 12.9 & 16.5 & guided, 4 \\
+lena\_512 & 27 & 947.0 & 444.6 & 498.1 & 400.9 & 332.8 & static, 4 \\
+lena\_512 & 49 & 2,639.0 & 1,157.7 & 1,350.4 & 1,274.6 & 1,121.1 & static, 4 \\
+\midrule
+lena\_1024 & 3 & 62.0 & 26.4 & 16.6 & 39.7 & 17.7 & dynamic (16), 4 \\
+lena\_1024 & 27 & 2,517.0 & 789.6 & 964.2 & 927.8 & 756.2 & static, 4 \\
+lena\_1024 & 49 & 9,215.0 & 2,665.2 & 2,923.7 & 2,910.3 & 2,934.5 & guided, 16 \\
+\midrule
+lena\_2048 & 3 & 165.0 & 50.9 & 67.3 & 110.1 & 68.8 & guided, 16 \\
+lena\_2048 & 27 & 9,826.0 & 5,402.8 & 5,696.5 & 5,614.4 & 3,709.7 & dynamic (2), 8 \\
+lena\_2048 & 49 & 43,092.0 & 16,912.2 & 17,086.4 & 17,086.8 & 20,037.4 & dynamic (2), 4 \\
+\bottomrule\end{longtable}

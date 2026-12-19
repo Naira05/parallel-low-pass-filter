@@ -1,0 +1,6 @@
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{6.4cm}rr@{}}\toprule
+Approach & Parameter space & Per image-kernel & Configurations \\\midrule
+Sequential & single baseline & 1 & $12\times3\times1=36$ \\
+OpenMP & workers $\{4,8,16\}$ $\times$ schedules \{static, dynamic\,(2), dynamic\,(16), guided\} & 12 & $12\times3\times12=432$ \\
+MPI & ranks $\{4,8,16\}$ & 3 & $12\times3\times3=108$ \\\midrule
+\multicolumn{3}{@{}l}{Total} & 576 \\\bottomrule\end{tabular}
